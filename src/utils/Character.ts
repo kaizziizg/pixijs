@@ -1,29 +1,52 @@
-/**
- * 角色控制器
- * 負責處理角色的移動、動畫、方向等邏輯
- */
-
 import { Application, Container, Sprite, Texture } from 'pixi.js';
 import { GRID_SIZE, MOVE_SPEED, ANIMATION_SPEED } from './gameConfig';
-
-// 方向枚舉
-export enum Direction {
-    DOWN = 0,   // 下 - 對應 spritesheet 第 0 行
-    LEFT = 1,   // 左 - 對應 spritesheet 第 1 行
-    RIGHT = 2,  // 右 - 對應 spritesheet 第 2 行
-    UP = 3      // 上 - 對應 spritesheet 第 3 行
-}
+import type { CharacterAction, CharacterCommand, CharacterState } from './characterTypes';
+import { Direction } from './direction';
 
 interface CharacterAnimations {
+    // 移動動畫
     [Direction.DOWN]: Texture[];
     [Direction.LEFT]: Texture[];
     [Direction.RIGHT]: Texture[];
     [Direction.UP]: Texture[];
+    // IDLE 動畫
+    IDLE_DOWN: Texture[];
+    IDLE_LEFT: Texture[];
+    IDLE_RIGHT: Texture[];
+    IDLE_UP: Texture[];
+}
+
+interface CharacterOptions {
+    id: string;
+    container: Container;
+    app: Application;
+    animations: CharacterAnimations;
+    startGridX: number;
+    startGridY: number;
+    scale: number;
+    mapWidth: number;
+    mapHeight: number;
+    isBlocked: (gridX: number, gridY: number) => boolean;
+    hurtDurationMs?: number;
 }
 
 export class Character {
-    private sprite: Sprite;
-    private app: Application;
+    private readonly id: string;
+    private readonly sprite: Sprite;
+    private readonly app: Application;
+    private readonly animations: CharacterAnimations;
+    private readonly mapWidth: number;
+    private readonly mapHeight: number;
+    private readonly isBlockedFn: (gridX: number, gridY: number) => boolean;
+    private readonly hurtDurationMs: number;
+
+    // 狀態
+    private state: CharacterState = {
+        direction: Direction.DOWN,
+        action: 'idle',
+        isMoving: false,
+        isLocked: false
+    };
 
     // 格子座標（邏輯座標）
     private gridX: number;
@@ -33,71 +56,85 @@ export class Character {
     private targetX: number;
     private targetY: number;
 
-    private mapWidth: number;
-    private mapHeight: number;
-    private isBlockedFn: (gridX: number, gridY: number) => boolean;
-
-    // 移動狀態
-    private isMoving: boolean = false;
-    private currentDirection: Direction = Direction.DOWN;
-
-    // 動畫相關
-    private animations: CharacterAnimations;
+    // 動畫
     private currentFrame: number = 0;
     private frameCounter: number = 0;
 
-    constructor(
-        container: Container,
-        app: Application,
-        animations: CharacterAnimations,
-        startGridX: number,
-        startGridY: number,
-        scale: number,
-        mapWidth: number,
-        mapHeight: number,
-        isBlocked: (gridX: number, gridY: number) => boolean
-    ) {
+    private hurtTimer?: ReturnType<typeof setTimeout>;
+
+    constructor(options: CharacterOptions) {
+        const { id, container, app, animations, startGridX, startGridY, scale, mapWidth, mapHeight, isBlocked, hurtDurationMs = 400 } = options;
+
+        this.id = id;
         this.app = app;
+        this.animations = animations;
         this.gridX = startGridX;
         this.gridY = startGridY;
-        this.animations = animations;
         this.mapWidth = mapWidth;
         this.mapHeight = mapHeight;
         this.isBlockedFn = isBlocked;
+        this.hurtDurationMs = hurtDurationMs;
 
-        // 建立 sprite
         this.sprite = new Sprite(animations[Direction.DOWN][0]);
         this.sprite.scale.set(scale);
-
-        // 設定錨點為底部中心，讓角色「站立」在格子上
-        // anchor (0.5, 1) 表示：水平置中，垂直底部對齊
         this.sprite.anchor.set(0.5, 1);
 
-        // 計算初始像素位置（格子中心底部）
-        // X: 格子中心位置
-        // Y: 格子中心位置（角色錨點在底部，所以會站在格子中央）
         this.targetX = (startGridX + 0.5) * GRID_SIZE;
         this.targetY = (startGridY + 1.5) * GRID_SIZE;
         this.sprite.x = this.targetX;
         this.sprite.y = this.targetY;
 
         container.addChild(this.sprite);
-
-        // 開始動畫更新
-        this.app.ticker.add(this.update, this);
+        this.app.ticker.add(this.update);
     }
 
-    /**
-     * 嘗試向指定方向移動一格
-     */
-    public move(direction: Direction): void {
-        // 如果正在移動，忽略新的移動指令
-        if (this.isMoving) return;
+    public getId() {
+        return this.id;
+    }
 
-        // 更新朝向
-        this.currentDirection = direction;
+    public getGridPosition() {
+        return { x: this.gridX, y: this.gridY };
+    }
 
-        // 計算目標格子座標
+    public getState(): CharacterState {
+        return { ...this.state };
+    }
+
+    public handleCommand(command: CharacterCommand): void {
+        if (command.direction !== undefined) {
+            this.state.direction = command.direction;
+        }
+
+        switch (command.action) {
+            case 'move':
+                this.tryMove(this.state.direction);
+                break;
+            case 'idle':
+                this.setIdle();
+                break;
+            case 'attack':
+                this.enterAction('attack');
+                break;
+            case 'cast':
+                this.enterAction('cast');
+                break;
+            case 'interact':
+                this.enterAction('interact');
+                break;
+            case 'hurt':
+                this.enterHurtState();
+                break;
+            default:
+                break;
+        }
+    }
+
+    private tryMove(direction: Direction): void {
+        // 更新面向，無論能否移動都同步方向
+        this.state.direction = direction;
+
+        if (this.state.isLocked || this.state.isMoving) return;
+
         let newGridX = this.gridX;
         let newGridY = this.gridY;
 
@@ -116,82 +153,106 @@ export class Character {
                 break;
         }
 
-        // 檢查是否可以移動（邊界檢查 + 碰撞檢測）
-        if (this.canWalkTo(newGridX, newGridY)) {
-            // 更新格子座標
-            this.gridX = newGridX;
-            this.gridY = newGridY;
+        if (!this.canWalkTo(newGridX, newGridY)) return;
 
-            // 計算目標像素座標（格子中心底部）
-            this.targetX = (newGridX + 0.5) * GRID_SIZE;
-            this.targetY = (newGridY + 1.5) * GRID_SIZE;
+        this.gridX = newGridX;
+        this.gridY = newGridY;
+        this.targetX = (newGridX + 0.5) * GRID_SIZE;
+        this.targetY = (newGridY + 1.5) * GRID_SIZE;
 
-            // 標記為移動中
-            this.isMoving = true;
-        }
+        this.state.action = 'move';
+        this.state.isMoving = true;
+        this.currentFrame = 0;
+        this.frameCounter = 0;
     }
 
-    /**
-     * 檢查指定格子是否可以行走
-     */
+    private setIdle() {
+        this.state.action = 'idle';
+        this.state.isMoving = false;
+    }
+
+    private enterAction(action: Extract<CharacterAction, 'attack' | 'cast' | 'interact'>) {
+        if (this.state.isLocked) return;
+        this.state.action = action;
+        this.state.isMoving = false;
+        this.currentFrame = 0;
+    }
+
+    private enterHurtState() {
+        this.state.action = 'hurt';
+        this.state.isLocked = true;
+        this.state.isMoving = false;
+        this.currentFrame = 0;
+
+        if (this.hurtTimer) {
+            clearTimeout(this.hurtTimer);
+        }
+        this.hurtTimer = setTimeout(() => {
+            this.state.isLocked = false;
+            this.state.action = 'idle';
+        }, this.hurtDurationMs);
+    }
+
     private canWalkTo(gridX: number, gridY: number): boolean {
-        // 邊界檢查
         if (gridY < 0 || gridY >= this.mapHeight) return false;
         if (gridX < 0 || gridX >= this.mapWidth) return false;
-
         return !this.isBlockedFn(gridX, gridY);
     }
 
-    /**
-     * 每幀更新（處理移動插值和動畫）
-     */
-    private update(): void {
-        // 處理移動插值（平滑移動）
-        if (this.isMoving) {
+    private getIdleAnimationKey(): 'IDLE_DOWN' | 'IDLE_LEFT' | 'IDLE_RIGHT' | 'IDLE_UP' {
+        switch (this.state.direction) {
+            case Direction.DOWN: return 'IDLE_DOWN';
+            case Direction.LEFT: return 'IDLE_LEFT';
+            case Direction.RIGHT: return 'IDLE_RIGHT';
+            case Direction.UP: return 'IDLE_UP';
+        }
+    }
+
+    private update = (): void => {
+        // 移動中：更新位置並播放移動動畫
+        if (this.state.isMoving) {
             const dx = this.targetX - this.sprite.x;
             const dy = this.targetY - this.sprite.y;
             const distance = Math.sqrt(dx * dx + dy * dy);
 
             if (distance < MOVE_SPEED) {
-                // 到達目標位置
-                this.sprite.x = this.targetX;
-                this.sprite.y = this.targetY;
-                this.isMoving = false;
-                this.currentFrame = 0; // 重置為第一幀（站立姿勢）
+                this.sprite.position.set(this.targetX, this.targetY);
+                this.state.isMoving = false;
+                this.state.action = 'idle';
+                this.currentFrame = 0;
+                this.frameCounter = 0;
             } else {
-                // 朝目標移動
-                this.sprite.x += (dx / distance) * MOVE_SPEED;
-                this.sprite.y += (dy / distance) * MOVE_SPEED;
+                const moveX = (dx / distance) * MOVE_SPEED;
+                const moveY = (dy / distance) * MOVE_SPEED;
+                this.sprite.position.set(this.sprite.x + moveX, this.sprite.y + moveY);
+                
+                // 移動中播放移動動畫
+                this.frameCounter++;
+                if (this.frameCounter >= 4) {
+                    this.frameCounter = 0;
+                    const frames = this.animations[this.state.direction];
+                    this.currentFrame = (this.currentFrame + 1) % frames.length;
+                    this.sprite.texture = frames[this.currentFrame];
+                }
             }
-        }
-
-        // 更新動畫幀（只有在移動時才播放行走動畫）
-        if (this.isMoving) {
+        } else {
+            // 靜止時播放 IDLE 動畫
             this.frameCounter++;
             if (this.frameCounter >= ANIMATION_SPEED) {
                 this.frameCounter = 0;
-                const frames = this.animations[this.currentDirection];
+                const idleKey = this.getIdleAnimationKey();
+                const frames = this.animations[idleKey];
                 this.currentFrame = (this.currentFrame + 1) % frames.length;
                 this.sprite.texture = frames[this.currentFrame];
             }
-        } else {
-            // 靜止時顯示當前方向的第一幀（站立姿勢）
-            this.sprite.texture = this.animations[this.currentDirection][0];
         }
-    }
+    };
 
-    /**
-     * 獲取當前格子座標
-     */
-    public getGridPosition() {
-        return { x: this.gridX, y: this.gridY };
-    }
-
-    /**
-     * 銷毀角色
-     */
     public destroy(): void {
-        this.app.ticker.remove(this.update, this);
+        this.app.ticker.remove(this.update);
+        if (this.hurtTimer) {
+            clearTimeout(this.hurtTimer);
+        }
         this.sprite.destroy();
     }
 }

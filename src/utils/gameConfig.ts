@@ -17,10 +17,10 @@ export const GRID_SIZE = TILE_SIZE * TILE_SCALE;
 
 // 角色配置
 export const CHARACTER_SCALE = 4;
-export const ANIMATION_SPEED = 10;
+export const ANIMATION_SPEED = 10;  // 動畫速度（每幾幀切換一次，數字越小越快）
 
 // 移動配置
-export const MOVE_SPEED = 8;
+export const MOVE_SPEED = 4;  // 移動速度（像素/幀），降低讓動畫有時間播放
 
 // tileset 配置，避免在多個檔案重複硬編碼
 export const BASE_TILESET: MapTilesetConfig = {

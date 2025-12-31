@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Application, Container } from 'pixi.js';
 import { loadTilemap } from './utils/assets';
-import { Character, Direction } from './utils/Character';
+import { Character } from './utils/Character';
+import { CharacterController } from './utils/CharacterController';
 import { KeyboardManager } from './utils/KeyboardManager';
 import { CHARACTER_SCALE, GRID_SIZE, MAP_DEFINITION, BASE_TILESET, mapSize } from './utils/gameConfig';
 import { CHARACTER_DIR } from './utils/constant';
+import { Direction } from './utils/direction';
 import { type MapSystem, createMapSystem } from './utils/map';
 
 const App = () => {
@@ -14,6 +16,7 @@ const App = () => {
     const characterRef = useRef<Character | null>(null);
     const keyboardRef = useRef<KeyboardManager | null>(null);
     const mapSystemRef = useRef<MapSystem | null>(null);
+    const controllerRef = useRef<CharacterController | null>(null);
     const [characterPos, setCharacterPos] = useState({ x: 1, y: 1 });
 
     useEffect(() => {
@@ -40,14 +43,16 @@ const App = () => {
             mapSystemRef.current = mapSystem;
             app.stage.addChild(mapSystem.layers.terrain);
             app.stage.addChild(mapSystem.layers.objects);
-            if (mapSystem.layers.grid) {
-                app.stage.addChild(mapSystem.layers.grid);
-            }
 
             const characterLayer = new Container();
             characterLayer.x = 0;
             characterLayer.y = 0;
             app.stage.addChild(characterLayer);
+            
+            // 格線放在最上層，避免遮擋角色
+            if (mapSystem.layers.grid) {
+                app.stage.addChild(mapSystem.layers.grid);
+            }
 
             // 📦 步驟 3: 載入角色 spritesheet
             const { getFrames: getCharacterFrames } = await loadTilemap('/assets/character/Human-Soldier-Red.png', 32);
@@ -55,25 +60,34 @@ const App = () => {
             // 🚶 步驟 5: 建立角色動畫（四個方向的行走動畫）
             // 角色 spritesheet 結構: 每行代表一個方向，每列代表一個動畫幀
             const characterAnimations = {
-                [Direction.DOWN]: getCharacterFrames(0, 3, CHARACTER_DIR.DOWN),   // 第 0 行：向下
-                [Direction.LEFT]: getCharacterFrames(0, 3, CHARACTER_DIR.LEFT),   // 第 1 行：向左
-                [Direction.RIGHT]: getCharacterFrames(0, 3, CHARACTER_DIR.RIGHT),  // 第 2 行：向右
-                [Direction.UP]: getCharacterFrames(0, 3, CHARACTER_DIR.UP),     // 第 3 行：向上
+                "IDLE_DOWN": getCharacterFrames(0, 2, CHARACTER_DIR.DOWN),
+                "IDLE_LEFT": getCharacterFrames(0, 2, CHARACTER_DIR.LEFT),
+                "IDLE_RIGHT": getCharacterFrames(0, 2, CHARACTER_DIR.RIGHT),
+                "IDLE_UP": getCharacterFrames(0, 2, CHARACTER_DIR.UP),
+                [Direction.DOWN]: getCharacterFrames(3, 5, CHARACTER_DIR.DOWN),   // 第 0 行：向下
+                [Direction.LEFT]: getCharacterFrames(3, 5, CHARACTER_DIR.LEFT),   // 第 1 行：向左
+                [Direction.RIGHT]: getCharacterFrames(3, 5, CHARACTER_DIR.RIGHT),  // 第 2 行：向右
+                [Direction.UP]: getCharacterFrames(3, 5, CHARACTER_DIR.UP),     // 第 3 行：向上
             };
 
             // 🎯 步驟 6: 建立可控制的角色（起始位置：格子座標 1, 1）
-            const character = new Character(
-                characterLayer,
+            const controller = new CharacterController();
+            controllerRef.current = controller;
+
+            const player = new Character({
+                id: 'player-1',
+                container: characterLayer,
                 app,
-                characterAnimations,
-                1,
-                1,
-                CHARACTER_SCALE,
-                mapSize.width,
-                mapSize.height,
-                mapSystem.isBlocked
-            );
-            characterRef.current = character;
+                animations: characterAnimations,
+                startGridX: 1,
+                startGridY: 1,
+                scale: CHARACTER_SCALE,
+                mapWidth: mapSize.width,
+                mapHeight: mapSize.height,
+                isBlocked: mapSystem.isBlocked
+            });
+            controller.register(player);
+            characterRef.current = player;
 
             // 📊 更新角色座標顯示
             app.ticker.add(() => {
@@ -85,23 +99,27 @@ const App = () => {
 
             // ⌨️ 步驟 7: 設置鍵盤控制
             const keyboard = new KeyboardManager((key) => {
-                // 將按鍵映射到移動方向
+                const controller = controllerRef.current;
+                if (!controller) return;
+
                 switch (key) {
                     case 'ArrowUp':
                     case 'w':
-                        character.move(Direction.UP);
+                        controller.dispatch({ characterId: 'player-1', action: 'move', direction: Direction.UP });
                         break;
                     case 'ArrowDown':
                     case 's':
-                        character.move(Direction.DOWN);
+                        controller.dispatch({ characterId: 'player-1', action: 'move', direction: Direction.DOWN });
                         break;
                     case 'ArrowLeft':
                     case 'a':
-                        character.move(Direction.LEFT);
+                        controller.dispatch({ characterId: 'player-1', action: 'move', direction: Direction.LEFT });
                         break;
                     case 'ArrowRight':
                     case 'd':
-                        character.move(Direction.RIGHT);
+                        controller.dispatch({ characterId: 'player-1', action: 'move', direction: Direction.RIGHT });
+                        break;
+                    default:
                         break;
                 }
             });
@@ -117,6 +135,7 @@ const App = () => {
             characterRef.current?.destroy();
             keyboardRef.current?.destroy();
             mapSystemRef.current?.destroy();
+            controllerRef.current?.destroy();
             appRef.current?.destroy(true, { children: true });
         };
     }, []);
