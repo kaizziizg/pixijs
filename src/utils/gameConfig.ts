@@ -1,35 +1,59 @@
-import { get2dArray } from "./utils";
+import { get2dArray } from './utils';
+import { MapDefinition, MapTilesetConfig } from './mapTypes';
 
 /**
  * 遊戲配置檔
  * 這裡定義遊戲的基本參數
  */
 export const mapSize = {
-    width: 12,  // 地圖寬度（格子數）
-    height: 9   // 地圖高度（格子數）
-}
+    width: 12,
+    height: 9
+};
 
 // 格子大小（實際顯示大小 = TILE_SIZE * TILE_SCALE）
-export const TILE_SIZE = 16;  // 原始 tile 大小
-export const TILE_SCALE = 4;  // 放大倍數
-export const GRID_SIZE = TILE_SIZE * TILE_SCALE;  // 實際格子大小 = 64px
+export const TILE_SIZE = 16;
+export const TILE_SCALE = 4;
+export const GRID_SIZE = TILE_SIZE * TILE_SCALE;
 
 // 角色配置
-export const CHARACTER_SCALE = 4;  // 角色放大倍數
-export const ANIMATION_SPEED = 10;  // 動畫速度（數字越大越慢）
+export const CHARACTER_SCALE = 4;
+export const ANIMATION_SPEED = 10;
 
 // 移動配置
-export const MOVE_SPEED = 8;  // 移動速度（像素/幀），越大移動越快
+export const MOVE_SPEED = 8;
 
-// 根據 mapSize.width 和 mapSize.height 隨機生成 0,1 兩種 tile 的地圖數據
-export const MAP_DATA = Array.from({ length: mapSize.height }, () =>
-    Array.from({ length: mapSize.width }, () => Math.random() > 0.5 ? 1 : 0)
-);
+// tileset 配置，避免在多個檔案重複硬編碼
+export const BASE_TILESET: MapTilesetConfig = {
+    path: '/assets/tilemap/base/tilemap.png',
+    tileSize: TILE_SIZE,
+    padding: 1,
+    columns: 18
+};
 
-export let OBJECT_DATA = get2dArray(mapSize.height, mapSize.width, 0);
-OBJECT_DATA[2][3] = 96;
-OBJECT_DATA[4][5] = 97;
-OBJECT_DATA[6][7] = 98;
+// 範例地形數據：邊界為牆，內部預留空間與阻擋地形
+const TERRAIN_DATA: number[][] = [
+    Array(mapSize.width).fill(19),
+    [19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 19],
+    [19, 0, 18, 18, 0, 0, 0, 18, 18, 0, 0, 19],
+    [19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 19],
+    [19, 0, 0, 36, 0, 0, 0, 0, 36, 0, 0, 19],
+    [19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 19],
+    [19, 0, 0, 0, 20, 20, 20, 0, 0, 0, 0, 19],
+    [19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 19],
+    Array(mapSize.width).fill(19)
+];
 
-// 可行走的 tile（0 表示可以走）
-export const WALKABLE_TILES = [0];
+// 物件圖層：集中管理，方便擴充
+const OBJECT_DATA = get2dArray(mapSize.height, mapSize.width, 0);
+OBJECT_DATA[2][5] = 96;
+OBJECT_DATA[4][8] = 97;
+OBJECT_DATA[6][2] = 98;
+
+export const MAP_DEFINITION: MapDefinition = {
+    id: 'base-room',
+    size: mapSize,
+    terrain: TERRAIN_DATA,
+    objects: OBJECT_DATA,
+    blockingTerrainIds: [18, 19, 20, 36, 37, 38, 54, 55, 56],
+    blockingObjectIds: [96, 97, 98]
+};

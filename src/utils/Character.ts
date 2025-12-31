@@ -4,8 +4,7 @@
  */
 
 import { Application, Container, Sprite, Texture } from 'pixi.js';
-import { GRID_SIZE, MOVE_SPEED, ANIMATION_SPEED, MAP_DATA } from './gameConfig';
-import { getMapInfo } from './map';
+import { GRID_SIZE, MOVE_SPEED, ANIMATION_SPEED } from './gameConfig';
 
 // 方向枚舉
 export enum Direction {
@@ -34,6 +33,10 @@ export class Character {
     private targetX: number;
     private targetY: number;
 
+    private mapWidth: number;
+    private mapHeight: number;
+    private isBlockedFn: (gridX: number, gridY: number) => boolean;
+
     // 移動狀態
     private isMoving: boolean = false;
     private currentDirection: Direction = Direction.DOWN;
@@ -49,12 +52,18 @@ export class Character {
         animations: CharacterAnimations,
         startGridX: number,
         startGridY: number,
-        scale: number
+        scale: number,
+        mapWidth: number,
+        mapHeight: number,
+        isBlocked: (gridX: number, gridY: number) => boolean
     ) {
         this.app = app;
         this.gridX = startGridX;
         this.gridY = startGridY;
         this.animations = animations;
+        this.mapWidth = mapWidth;
+        this.mapHeight = mapHeight;
+        this.isBlockedFn = isBlocked;
 
         // 建立 sprite
         this.sprite = new Sprite(animations[Direction.DOWN][0]);
@@ -127,13 +136,10 @@ export class Character {
      */
     private canWalkTo(gridX: number, gridY: number): boolean {
         // 邊界檢查
-        if (gridY < 0 || gridY >= MAP_DATA.length) return false;
-        if (gridX < 0 || gridX >= MAP_DATA[0].length) return false;
+        if (gridY < 0 || gridY >= this.mapHeight) return false;
+        if (gridX < 0 || gridX >= this.mapWidth) return false;
 
-        // 地圖碰撞檢測
-        const mapInfo = getMapInfo();
-        const blockInfo = mapInfo[gridY][gridX];
-        return !blockInfo.isBlock;
+        return !this.isBlockedFn(gridX, gridY);
     }
 
     /**

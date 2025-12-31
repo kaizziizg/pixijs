@@ -1,17 +1,19 @@
 // src/App.tsx
 import { useEffect, useRef, useState } from 'react';
-import { Application, Container, Sprite, Graphics } from 'pixi.js';
+import { Application, Container } from 'pixi.js';
 import { loadTilemap } from './utils/assets';
 import { Character, Direction } from './utils/Character';
 import { KeyboardManager } from './utils/KeyboardManager';
-import { MAP_DATA, TILE_SIZE, TILE_SCALE, CHARACTER_SCALE, GRID_SIZE, mapSize, OBJECT_DATA } from './utils/gameConfig';
+import { CHARACTER_SCALE, GRID_SIZE, MAP_DEFINITION, BASE_TILESET, mapSize } from './utils/gameConfig';
 import { CHARACTER_DIR } from './utils/constant';
+import { type MapSystem, createMapSystem } from './utils/map';
 
 const App = () => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const appRef = useRef<Application | null>(null);
     const characterRef = useRef<Character | null>(null);
     const keyboardRef = useRef<KeyboardManager | null>(null);
+    const mapSystemRef = useRef<MapSystem | null>(null);
     const [characterPos, setCharacterPos] = useState({ x: 1, y: 1 });
 
     useEffect(() => {
@@ -29,82 +31,26 @@ const App = () => {
 
             appRef.current = app;
 
-            // 🗺️ 步驟 2: 建立圖層容器（地圖層在下，角色層在上）
-            const mapLayer = new Container();
-            mapLayer.x = 0;  // 從畫面左上角開始
-            mapLayer.y = 0;
-            app.stage.addChild(mapLayer);
-
-            const objectLayer = new Container();
-            objectLayer.x = 0;  // 從畫面左上角開始
-            objectLayer.y = 0;
-            app.stage.addChild(objectLayer);
+            // 🗺️ 步驟 2: 建立地圖系統（地圖層 + 物件層 + 格線）
+            const mapSystem = await createMapSystem(
+                MAP_DEFINITION,
+                { terrain: BASE_TILESET },
+                { showGrid: true }
+            );
+            mapSystemRef.current = mapSystem;
+            app.stage.addChild(mapSystem.layers.terrain);
+            app.stage.addChild(mapSystem.layers.objects);
+            if (mapSystem.layers.grid) {
+                app.stage.addChild(mapSystem.layers.grid);
+            }
 
             const characterLayer = new Container();
-            characterLayer.x = 0;  // 從畫面左上角開始
+            characterLayer.x = 0;
             characterLayer.y = 0;
             app.stage.addChild(characterLayer);
 
-            // 📦 步驟 3: 載入資源（地圖 tileset 和角色 spritesheet）
-            const { getTile: getMapTile } = await loadTilemap('/assets/tilemap/base/tilemap.png', 16, 1);
-            const { getTile: getObjectTile } = await loadTilemap('/assets/tilemap/base/tilemap.png', 16, 1);
+            // 📦 步驟 3: 載入角色 spritesheet
             const { getFrames: getCharacterFrames } = await loadTilemap('/assets/character/Human-Soldier-Red.png', 32);
-
-            // 🏞️ 步驟 4: 繪製地圖
-            function createTilemapLayer() {
-                for (let row = 0; row < MAP_DATA.length; row++) {
-                    for (let col = 0; col < MAP_DATA[row].length; col++) {
-                        const tileIndex = MAP_DATA[row][col];
-                        const tileRow = Math.floor(tileIndex / 18);
-                        const tileCol = tileIndex % 18;
-                        const tileTexture = getMapTile(tileCol, tileRow);
-                        const tileSprite = new Sprite(tileTexture);
-                        tileSprite.x = col * TILE_SIZE * TILE_SCALE;
-                        tileSprite.y = row * TILE_SIZE * TILE_SCALE;
-                        tileSprite.scale.set(TILE_SCALE);
-                        mapLayer.addChild(tileSprite);
-                    }
-                }
-
-                // 繪製格線
-                const gridGraphics = new Graphics();
-                gridGraphics.lineStyle(1, 0x000000, 0.3); // 黑色線條，透明度 30%
-
-                // 繪製垂直線
-                for (let col = 0; col <= MAP_DATA[0].length; col++) {
-                    gridGraphics.moveTo(col * GRID_SIZE, 0);
-                    gridGraphics.lineTo(col * GRID_SIZE, MAP_DATA.length * GRID_SIZE);
-                }
-
-                // 繪製水平線
-                for (let row = 0; row <= MAP_DATA.length; row++) {
-                    gridGraphics.moveTo(0, row * GRID_SIZE);
-                    gridGraphics.lineTo(MAP_DATA[0].length * GRID_SIZE, row * GRID_SIZE);
-                }
-
-                gridGraphics.stroke();
-                mapLayer.addChild(gridGraphics);
-            }
-            createTilemapLayer();
-
-            // 🏞️ 步驟 4.1: 繪製地圖物件
-            function createObjectLayer() {
-                for (let row = 0; row < OBJECT_DATA.length; row++) {
-                    for (let col = 0; col < OBJECT_DATA[row].length; col++) {
-                        const tileIndex = OBJECT_DATA[row][col];
-                        if (tileIndex === 0) continue; // 跳過空物件
-                        const tileRow = Math.floor(tileIndex / 18);
-                        const tileCol = tileIndex % 18;
-                        const tileTexture = getObjectTile(tileCol, tileRow);
-                        const tileSprite = new Sprite(tileTexture);
-                        tileSprite.x = col * TILE_SIZE * TILE_SCALE;
-                        tileSprite.y = row * TILE_SIZE * TILE_SCALE;
-                        tileSprite.scale.set(TILE_SCALE);
-                        objectLayer.addChild(tileSprite);
-                    }
-                }
-            }
-            createObjectLayer();
 
             // 🚶 步驟 5: 建立角色動畫（四個方向的行走動畫）
             // 角色 spritesheet 結構: 每行代表一個方向，每列代表一個動畫幀
@@ -120,9 +66,12 @@ const App = () => {
                 characterLayer,
                 app,
                 characterAnimations,
-                1,  // 起始 X 格子座標（從左邊第2格開始，避開牆壁）
-                1,  // 起始 Y 格子座標（從上面第2格開始，避開牆壁）
-                CHARACTER_SCALE
+                1,
+                1,
+                CHARACTER_SCALE,
+                mapSize.width,
+                mapSize.height,
+                mapSystem.isBlocked
             );
             characterRef.current = character;
 
@@ -167,6 +116,7 @@ const App = () => {
         return () => {
             characterRef.current?.destroy();
             keyboardRef.current?.destroy();
+            mapSystemRef.current?.destroy();
             appRef.current?.destroy(true, { children: true });
         };
     }, []);
