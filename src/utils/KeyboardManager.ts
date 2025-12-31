@@ -19,6 +19,12 @@ export class KeyboardManager {
      */
     private setupListeners(): void {
         window.addEventListener('keydown', (e) => {
+            // 忽略來自輸入框的事件
+            const target = e.target as HTMLElement;
+            if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
+                return;
+            }
+
             const key = e.key as KeyCode;
 
             // 檢查是否為有效的遊戲按鍵

@@ -33,6 +33,17 @@ const App = () => {
             if (!command.characterId) {
                 command.characterId = 'player-1';
             }
+
+            // 將字串方向轉換為 Direction enum 值
+            if (command.direction && typeof command.direction === 'string') {
+                const directionMap: Record<string, Direction> = {
+                    'UP': Direction.UP,
+                    'DOWN': Direction.DOWN,
+                    'LEFT': Direction.LEFT,
+                    'RIGHT': Direction.RIGHT,
+                };
+                command.direction = directionMap[command.direction.toUpperCase()] ?? command.direction;
+            }
             
             const controller = controllerRef.current;
             if (controller) {
@@ -50,10 +61,10 @@ const App = () => {
 
     // 快捷指令按鈕
     const quickCommands = [
-        { label: '⬆️ 上', cmd: { action: 'move', direction: 'UP' } },
-        { label: '⬇️ 下', cmd: { action: 'move', direction: 'DOWN' } },
-        { label: '⬅️ 左', cmd: { action: 'move', direction: 'LEFT' } },
-        { label: '➡️ 右', cmd: { action: 'move', direction: 'RIGHT' } },
+        { label: '⬆️ 上', cmd: { action: 'move', direction: Direction.UP } },
+        { label: '⬇️ 下', cmd: { action: 'move', direction: Direction.DOWN } },
+        { label: '⬅️ 左', cmd: { action: 'move', direction: Direction.LEFT } },
+        { label: '➡️ 右', cmd: { action: 'move', direction: Direction.RIGHT } },
         { label: '⚔️ 攻擊', cmd: { action: 'attack' } },
     ];
 
@@ -206,6 +217,153 @@ const App = () => {
                         📍 角色座標: ({characterPos.x}, {characterPos.y})
                     </p>
                 </div>
+            </div>
+
+            {/* JSON 指令輸入面板 */}
+            <div style={{
+                position: 'absolute',
+                top: 10,
+                right: 10,
+                background: 'rgba(0,0,0,0.85)',
+                color: 'white',
+                padding: '15px',
+                borderRadius: '8px',
+                fontFamily: 'monospace',
+                width: '320px',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.3)'
+            }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <h3 style={{ margin: 0 }}>📝 JSON 指令控制台</h3>
+                    <button
+                        onClick={() => setShowCommandPanel(!showCommandPanel)}
+                        style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: 'white',
+                            cursor: 'pointer',
+                            fontSize: '16px'
+                        }}
+                    >
+                        {showCommandPanel ? '▼' : '▲'}
+                    </button>
+                </div>
+
+                {showCommandPanel && (
+                    <>
+                        {/* 指令格式說明 */}
+                        <div style={{
+                            background: 'rgba(74, 246, 38, 0.1)',
+                            border: '1px solid rgba(74, 246, 38, 0.3)',
+                            borderRadius: '4px',
+                            padding: '8px',
+                            marginBottom: '10px',
+                            fontSize: '11px'
+                        }}>
+                            <p style={{ margin: '2px 0', color: '#4AF626' }}>📋 指令格式範例:</p>
+                            <code style={{ color: '#FFD700', fontSize: '10px' }}>
+                                {`{"action":"move","direction":"UP"}`}
+                            </code>
+                            <p style={{ margin: '4px 0 2px', color: '#aaa', fontSize: '10px' }}>
+                                action: move | attack | idle<br/>
+                                direction: UP | DOWN | LEFT | RIGHT
+                            </p>
+                        </div>
+
+                        {/* 輸入框 */}
+                        <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                            <input
+                                type="text"
+                                value={jsonInput}
+                                onChange={(e) => setJsonInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        handleJsonCommand();
+                                    }
+                                    e.stopPropagation();
+                                }}
+                                placeholder='輸入 JSON 指令...'
+                                style={{
+                                    flex: 1,
+                                    padding: '8px 10px',
+                                    borderRadius: '4px',
+                                    border: '1px solid #555',
+                                    background: '#222',
+                                    color: 'white',
+                                    fontFamily: 'monospace',
+                                    fontSize: '12px'
+                                }}
+                            />
+                            <button
+                                onClick={handleJsonCommand}
+                                style={{
+                                    padding: '8px 12px',
+                                    borderRadius: '4px',
+                                    border: 'none',
+                                    background: '#4AF626',
+                                    color: 'black',
+                                    fontWeight: 'bold',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                送出
+                            </button>
+                        </div>
+
+                        {/* 快捷按鈕 */}
+                        <div style={{ marginBottom: '10px' }}>
+                            <p style={{ margin: '0 0 5px', fontSize: '11px', color: '#aaa' }}>⚡ 快捷指令:</p>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                                {quickCommands.map((qc, idx) => (
+                                    <button
+                                        key={idx}
+                                        onClick={() => {
+                                            const controller = controllerRef.current;
+                                            if (controller) {
+                                                controller.dispatch({ characterId: 'player-1', ...qc.cmd } as any);
+                                                setCommandLog(prev => [...prev.slice(-4), `✅ ${JSON.stringify(qc.cmd)}`]);
+                                            }
+                                        }}
+                                        style={{
+                                            padding: '5px 10px',
+                                            borderRadius: '4px',
+                                            border: '1px solid #555',
+                                            background: '#333',
+                                            color: 'white',
+                                            cursor: 'pointer',
+                                            fontSize: '12px'
+                                        }}
+                                    >
+                                        {qc.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* 指令記錄 */}
+                        {commandLog.length > 0 && (
+                            <div style={{
+                                background: '#111',
+                                borderRadius: '4px',
+                                padding: '8px',
+                                maxHeight: '100px',
+                                overflowY: 'auto'
+                            }}>
+                                <p style={{ margin: '0 0 5px', fontSize: '11px', color: '#aaa' }}>📜 指令記錄:</p>
+                                {commandLog.map((log, idx) => (
+                                    <p key={idx} style={{
+                                        margin: '2px 0',
+                                        fontSize: '10px',
+                                        color: log.startsWith('✅') ? '#4AF626' : '#FF6B6B',
+                                        wordBreak: 'break-all'
+                                    }}>
+                                        {log}
+                                    </p>
+                                ))}
+                            </div>
+                        )}
+                    </>
+                )}
             </div>
         </div>
     );
