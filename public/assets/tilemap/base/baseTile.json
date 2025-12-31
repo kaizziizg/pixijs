@@ -1,0 +1,117 @@
+{
+    "sheet": {
+        "image": "./assets/tilemap/base/tilemap.png",
+        "tileSize": {
+            "w": 16,
+            "h": 16
+        },
+        "spacing": {
+            "x": 1,
+            "y": 1
+        },
+        "grid": {
+            "cols": 18,
+            "rows": 11
+        }
+    },
+    "tiles": [
+        {
+            "row": 0,
+            "col": 0,
+            "desc": "ground",
+            "terrain": "ground",
+            "edgeMask": 0
+        },
+        {
+            "row": 0,
+            "col": 1,
+            "desc": "ground(grass)",
+            "terrain": "ground",
+            "edgeMask": 0
+        },
+        {
+            "row": 0,
+            "col": 2,
+            "desc": "ground(flower)",
+            "terrain": "ground",
+            "edgeMask": 0
+        },
+        {
+            "row": 1,
+            "col": 0,
+            "desc": "pool(TL）",
+            "terrain": "pool",
+            "edgeMask": 6
+        },
+        {
+            "row": 1,
+            "col": 1,
+            "desc": "pool(T）",
+            "terrain": "pool",
+            "edgeMask": 14
+        },
+        {
+            "row": 1,
+            "col": 2,
+            "desc": "pool(TR）",
+            "terrain": "pool",
+            "edgeMask": 12
+        },
+        {
+            "row": 2,
+            "col": 0,
+            "desc": "pool(L）",
+            "terrain": "pool",
+            "edgeMask": 7
+        },
+        {
+            "row": 2,
+            "col": 1,
+            "desc": "pool(TRBL）",
+            "terrain": "pool",
+            "edgeMask": 15
+        },
+        {
+            "row": 2,
+            "col": 2,
+            "desc": "pool(R）",
+            "terrain": "pool",
+            "edgeMask": 13
+        },
+        {
+            "row": 3,
+            "col": 0,
+            "desc": "pool(BL）",
+            "terrain": "pool",
+            "edgeMask": 3
+        },
+        {
+            "row": 3,
+            "col": 1,
+            "desc": "pool(B）",
+            "terrain": "pool",
+            "edgeMask": 11
+        },
+        {
+            "row": 3,
+            "col": 2,
+            "desc": "pool(RB）",
+            "terrain": "pool",
+            "edgeMask": 9
+        },
+        {
+            "row": 5,
+            "col": 4,
+            "desc": "tree",
+            "terrain": "object",
+            "edgeMask": 0
+        },
+        {
+            "row": 6,
+            "col": 4,
+            "desc": "tree_2",
+            "terrain": "object",
+            "edgeMask": 0
+        }
+    ]
+}
