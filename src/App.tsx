@@ -18,6 +18,44 @@ const App = () => {
     const mapSystemRef = useRef<MapSystem | null>(null);
     const controllerRef = useRef<CharacterController | null>(null);
     const [characterPos, setCharacterPos] = useState({ x: 1, y: 1 });
+    const [jsonInput, setJsonInput] = useState('');
+    const [commandLog, setCommandLog] = useState<string[]>([]);
+    const [showCommandPanel, setShowCommandPanel] = useState(true);
+
+    // 處理 JSON 指令
+    const handleJsonCommand = () => {
+        if (!jsonInput.trim()) return;
+        
+        try {
+            const command = JSON.parse(jsonInput);
+            
+            // 如果沒有指定 characterId，預設為 player-1
+            if (!command.characterId) {
+                command.characterId = 'player-1';
+            }
+            
+            const controller = controllerRef.current;
+            if (controller) {
+                controller.dispatch(command);
+                setCommandLog(prev => [...prev.slice(-4), `✅ ${jsonInput}`]);
+            } else {
+                setCommandLog(prev => [...prev.slice(-4), `❌ Controller 未初始化`]);
+            }
+        } catch (e) {
+            setCommandLog(prev => [...prev.slice(-4), `❌ JSON 格式錯誤: ${jsonInput}`]);
+        }
+        
+        setJsonInput('');
+    };
+
+    // 快捷指令按鈕
+    const quickCommands = [
+        { label: '⬆️ 上', cmd: { action: 'move', direction: 'UP' } },
+        { label: '⬇️ 下', cmd: { action: 'move', direction: 'DOWN' } },
+        { label: '⬅️ 左', cmd: { action: 'move', direction: 'LEFT' } },
+        { label: '➡️ 右', cmd: { action: 'move', direction: 'RIGHT' } },
+        { label: '⚔️ 攻擊', cmd: { action: 'attack' } },
+    ];
 
     useEffect(() => {
         if (!canvasRef.current) return;
@@ -64,10 +102,14 @@ const App = () => {
                 "IDLE_LEFT": getCharacterFrames(0, 2, CHARACTER_DIR.LEFT),
                 "IDLE_RIGHT": getCharacterFrames(0, 2, CHARACTER_DIR.RIGHT),
                 "IDLE_UP": getCharacterFrames(0, 2, CHARACTER_DIR.UP),
-                [Direction.DOWN]: getCharacterFrames(3, 5, CHARACTER_DIR.DOWN),   // 第 0 行：向下
-                [Direction.LEFT]: getCharacterFrames(3, 5, CHARACTER_DIR.LEFT),   // 第 1 行：向左
-                [Direction.RIGHT]: getCharacterFrames(3, 5, CHARACTER_DIR.RIGHT),  // 第 2 行：向右
-                [Direction.UP]: getCharacterFrames(3, 5, CHARACTER_DIR.UP),     // 第 3 行：向上
+                [Direction.DOWN]: getCharacterFrames(2, 5, CHARACTER_DIR.DOWN),   // 第 0 行：向下
+                [Direction.LEFT]: getCharacterFrames(2, 5, CHARACTER_DIR.LEFT),   // 第 1 行：向左
+                [Direction.RIGHT]: getCharacterFrames(2, 5, CHARACTER_DIR.RIGHT),  // 第 2 行：向右
+                [Direction.UP]: getCharacterFrames(2, 5, CHARACTER_DIR.UP),     // 第 3 行：向上
+                "ATTACK_DOWN": getCharacterFrames(5, 9, CHARACTER_DIR.DOWN),
+                "ATTACK_LEFT": getCharacterFrames(5, 9, CHARACTER_DIR.LEFT),
+                "ATTACK_RIGHT": getCharacterFrames(5, 9, CHARACTER_DIR.RIGHT),
+                "ATTACK_UP": getCharacterFrames(5, 9, CHARACTER_DIR.UP),
             };
 
             // 🎯 步驟 6: 建立可控制的角色（起始位置：格子座標 1, 1）
@@ -119,6 +161,9 @@ const App = () => {
                     case 'd':
                         controller.dispatch({ characterId: 'player-1', action: 'move', direction: Direction.RIGHT });
                         break;
+                    case 'z': // 空格鍵攻擊
+                        controller.dispatch({ characterId: 'player-1', action: 'attack' });
+                        break;
                     default:
                         break;
                 }
@@ -155,6 +200,7 @@ const App = () => {
             }}>
                 <h3 style={{ margin: '0 0 10px 0' }}>🎮 操作說明</h3>
                 <p style={{ margin: 5 }}>方向鍵 或 WASD: 移動角色</p>
+                <p style={{ margin: 5 }}>空格鍵: 攻擊</p>
                 <div style={{ marginTop: 15, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.3)' }}>
                     <p style={{ margin: 5, fontWeight: 'bold', color: '#4AF626' }}>
                         📍 角色座標: ({characterPos.x}, {characterPos.y})

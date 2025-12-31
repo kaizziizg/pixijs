@@ -14,6 +14,11 @@ interface CharacterAnimations {
     IDLE_LEFT: Texture[];
     IDLE_RIGHT: Texture[];
     IDLE_UP: Texture[];
+    // 攻擊動畫
+    ATTACK_DOWN: Texture[];
+    ATTACK_LEFT: Texture[];
+    ATTACK_RIGHT: Texture[];
+    ATTACK_UP: Texture[];
 }
 
 interface CharacterOptions {
@@ -175,7 +180,16 @@ export class Character {
         if (this.state.isLocked) return;
         this.state.action = action;
         this.state.isMoving = false;
+        this.state.isLocked = true;
         this.currentFrame = 0;
+        this.frameCounter = 0;
+        
+        // 立即顯示第一幀攻擊動畫
+        if (action === 'attack') {
+            const attackKey = this.getAttackAnimationKey();
+            const frames = this.animations[attackKey];
+            this.sprite.texture = frames[0];
+        }
     }
 
     private enterHurtState() {
@@ -208,6 +222,15 @@ export class Character {
         }
     }
 
+    private getAttackAnimationKey(): 'ATTACK_DOWN' | 'ATTACK_LEFT' | 'ATTACK_RIGHT' | 'ATTACK_UP' {
+        switch (this.state.direction) {
+            case Direction.DOWN: return 'ATTACK_DOWN';
+            case Direction.LEFT: return 'ATTACK_LEFT';
+            case Direction.RIGHT: return 'ATTACK_RIGHT';
+            case Direction.UP: return 'ATTACK_UP';
+        }
+    }
+
     private update = (): void => {
         // 移動中：更新位置並播放移動動畫
         if (this.state.isMoving) {
@@ -232,6 +255,27 @@ export class Character {
                     this.frameCounter = 0;
                     const frames = this.animations[this.state.direction];
                     this.currentFrame = (this.currentFrame + 1) % frames.length;
+                    this.sprite.texture = frames[this.currentFrame];
+                }
+            }
+        } else if (this.state.action === 'attack') {
+            // 攻擊動畫播放
+            this.frameCounter++;
+            if (this.frameCounter >= 6) { // 攻擊動畫速度
+                this.frameCounter = 0;
+                const attackKey = this.getAttackAnimationKey();
+                const frames = this.animations[attackKey];
+                this.currentFrame++;
+                
+                if (this.currentFrame >= frames.length) {
+                    // 攻擊動畫結束，回到 idle
+                    this.state.action = 'idle';
+                    this.state.isLocked = false;
+                    this.currentFrame = 0;
+                    // 顯示 idle 第一幀
+                    const idleKey = this.getIdleAnimationKey();
+                    this.sprite.texture = this.animations[idleKey][0];
+                } else {
                     this.sprite.texture = frames[this.currentFrame];
                 }
             }

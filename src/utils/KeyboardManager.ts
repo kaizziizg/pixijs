@@ -8,19 +8,19 @@ export type KeyCode = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight' | 'w'
 export class KeyboardManager {
     private keysPressed: Set<KeyCode> = new Set();
     private onKeyDown: (key: KeyCode) => void;
-    
+
     constructor(onKeyDown: (key: KeyCode) => void) {
         this.onKeyDown = onKeyDown;
         this.setupListeners();
     }
-    
+
     /**
      * 設置鍵盤事件監聽器
      */
     private setupListeners(): void {
         window.addEventListener('keydown', (e) => {
             const key = e.key as KeyCode;
-            
+
             // 檢查是否為有效的遊戲按鍵
             if (this.isValidKey(key)) {
                 // 防止重複觸發（按住按鍵時）
@@ -28,27 +28,27 @@ export class KeyboardManager {
                     this.keysPressed.add(key);
                     this.onKeyDown(key);
                 }
-                
+
                 // 防止方向鍵滾動頁面
                 if (key.startsWith('Arrow')) {
                     e.preventDefault();
                 }
             }
         });
-        
+
         window.addEventListener('keyup', (e) => {
             const key = e.key as KeyCode;
             this.keysPressed.delete(key);
         });
     }
-    
+
     /**
      * 檢查是否為有效的遊戲按鍵
      */
     private isValidKey(key: string): key is KeyCode {
-        return ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].includes(key);
+        return ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'z'].includes(key);
     }
-    
+
     /**
      * 移除所有事件監聽器
      */
