@@ -4,7 +4,8 @@
  */
 
 import { Application, Container, Sprite, Texture } from 'pixi.js';
-import { GRID_SIZE, MOVE_SPEED, ANIMATION_SPEED, MAP_DATA, WALKABLE_TILES } from './gameConfig';
+import { GRID_SIZE, MOVE_SPEED, ANIMATION_SPEED, MAP_DATA } from './gameConfig';
+import { getMapInfo } from './map';
 
 // 方向枚舉
 export enum Direction {
@@ -130,8 +131,9 @@ export class Character {
         if (gridX < 0 || gridX >= MAP_DATA[0].length) return false;
 
         // 地圖碰撞檢測
-        const tileType = MAP_DATA[gridY][gridX];
-        return WALKABLE_TILES.includes(tileType);
+        const mapInfo = getMapInfo();
+        const blockInfo = mapInfo[gridY][gridX];
+        return !blockInfo.isBlock;
     }
 
     /**
